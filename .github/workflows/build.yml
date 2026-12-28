@@ -1,0 +1,40 @@
+name: Compilar mod
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [Android64, Android32]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preparar archivos
+        run: |
+          ls -R
+          mkdir -p _zip
+          for z in *.zip; do
+            if [ -f "$z" ]; then unzip -oq "$z" -d "_zip/${z%.zip}"; fi
+          done
+          f=$(grep -rl --include=mod.json '"v0.3.1"' . | head -n 1)
+          if [ -z "$f" ]; then
+            echo "::error::No encuentro el mod. Sube el-juego-culiao-v0.3.1.zip"
+            exit 1
+          fi
+          d=$(dirname "$f")
+          if [ "$d" != "." ]; then cp -r "$d"/. .; fi
+          rm -rf _zip
+      - uses: geode-sdk/build-geode-mod@main
+        with:
+          combine: true
+          target: ${{ matrix.target }}
+  package:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: geode-sdk/build-geode-mod/combine@main
+        id: build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: El-Juego-Culiao
+          path: ${{ steps.build.outputs.build-output }}
